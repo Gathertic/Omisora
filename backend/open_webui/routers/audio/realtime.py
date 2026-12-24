@@ -14,6 +14,7 @@ from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, BYPASS_MODEL_ACCESS_CONTR
 from open_webui.models.chats import Chats
 from open_webui.models.config import Config
 from open_webui.models.models import ModelVoice
+from open_webui.routers.audio.realtime_gemini import GEMINI_LIVE_WS_URL, GeminiLiveAdapter, gemini_setup_message
 from open_webui.utils.access_control import get_model_info, has_permission
 from open_webui.utils.auth import get_verified_user_by_token
 from open_webui.utils.headers import get_microsoft_entra_id_access_token, include_user_info_headers
@@ -313,10 +314,19 @@ class CallProtocol:
 async def _get_realtime_connection(config: dict) -> tuple[str, dict[str, str]]:
     provider = config.get('audio.realtime.provider', 'openai')
     auth_type = config.get('audio.realtime.auth_type', 'api_key')
-    if provider not in {'openai', 'azure'} or auth_type not in {'api_key', 'microsoft_entra_id'}:
+    if provider not in {'openai', 'azure', 'gemini'} or auth_type not in {'api_key', 'microsoft_entra_id'}:
         raise ValueError('Unsupported Realtime provider or authentication method')
     if provider != 'azure' and auth_type == 'microsoft_entra_id':
         raise ValueError('Microsoft Entra ID requires the Azure OpenAI Realtime provider')
+    if provider == 'gemini':
+        if not config.get('audio.realtime.model'):
+            raise ValueError('Configure the Realtime model')
+        key = config.get('audio.realtime.gemini.api_key')
+        if not key:
+            raise ValueError('Configure the Gemini API key')
+        # The key travels only from this server to Google, in the query
+        # string Gemini requires. Never log or echo this URL.
+        return f'{GEMINI_LIVE_WS_URL}?{urlencode({"key": key})}', {}
 
     try:
         url = urlsplit(config.get('audio.realtime.openai.api_base_url') or '')
@@ -386,6 +396,7 @@ async def realtime_call(ws: WebSocket):
             'audio.realtime.auth_type',
             'audio.realtime.openai.api_base_url',
             'audio.realtime.openai.api_key',
+            'audio.realtime.gemini.api_key',
             'audio.realtime.model',
             'audio.realtime.voice',
             'audio.realtime.transcription_model',
@@ -447,7 +458,9 @@ async def realtime_call(ws: WebSocket):
         override = ModelVoice.model_validate((model_info.meta.model_dump().get('voice') if model_info else None) or {})
         voice_model = config.get('audio.realtime.model')
         voice = override.voice or config.get('audio.realtime.voice')
-        if not voice_model or not voice or not config.get('audio.realtime.transcription_model'):
+        is_gemini = config.get('audio.realtime.provider', 'openai') == 'gemini'
+        adapter = GeminiLiveAdapter() if is_gemini else None
+        if not voice_model or not voice or (not is_gemini and not config.get('audio.realtime.transcription_model')):
             raise ValueError('Configure the Realtime model, voice, and transcription model')
         async with asyncio.timeout(30):
             async with asyncio.timeout(15):
@@ -473,43 +486,54 @@ async def realtime_call(ws: WebSocket):
                             'Realtime endpoint not found. Check the API base URL and deployment name.'
                         ) from None
                     raise
-            event = await upstream.receive_json()
-            if event.get('type') != 'session.created':
-                raise ValueError('Provider did not create a voice session')
-            await upstream.send_json(
-                {
-                    'type': 'session.update',
-                    'session': {
-                        'type': 'realtime',
-                        'output_modalities': ['audio'],
-                        'instructions': (
-                            (config.get('audio.realtime.prompt_template') or DEFAULT_REALTIME_CALL_PROMPT_TEMPLATE)
-                            + (AVATAR_CALL_INSTRUCTIONS if protocol.animation_tools else '')
-                        ),
-                        'audio': {
-                            'input': {
-                                'format': {'type': 'audio/pcm', 'rate': 24000},
-                                'transcription': {'model': config['audio.realtime.transcription_model']},
-                                # Wait for the finalized transcript before requesting a response. This gives
-                                # every function call an unambiguous input_item_id, even during barge-in.
-                                'turn_detection': {
-                                    'type': 'server_vad',
-                                    # The client pauses playback until speech is confirmed.
-                                    'interrupt_response': False,
-                                    'create_response': False,
-                                },
-                                **(config.get('audio.realtime.input_params') or {}),
-                            },
-                            'output': {'format': {'type': 'audio/pcm', 'rate': 24000}, 'voice': voice},
-                        },
-                        'tools': [CHAT_TOOL, *protocol.animation_tools],
-                        'tool_choice': 'auto',
-                    },
-                }
+            instructions = (config.get('audio.realtime.prompt_template') or DEFAULT_REALTIME_CALL_PROMPT_TEMPLATE) + (
+                AVATAR_CALL_INSTRUCTIONS if protocol.animation_tools else ''
             )
-            event = await upstream.receive_json()
-            if event.get('type') != 'session.updated':
-                raise ValueError('Provider rejected voice configuration. Check model, voice, and transcription model.')
+            if is_gemini:
+                await upstream.send_json(
+                    gemini_setup_message(voice_model, voice, instructions, [CHAT_TOOL, *protocol.animation_tools])
+                )
+                event = await upstream.receive_json()
+                if not isinstance(event, dict) or 'setupComplete' not in event:
+                    raise ValueError('Provider rejected voice configuration. Check model, voice, and API key.')
+            else:
+                event = await upstream.receive_json()
+                if event.get('type') != 'session.created':
+                    raise ValueError('Provider did not create a voice session')
+                await upstream.send_json(
+                    {
+                        'type': 'session.update',
+                        'session': {
+                            'type': 'realtime',
+                            'output_modalities': ['audio'],
+                            'instructions': (
+                                (config.get('audio.realtime.prompt_template') or DEFAULT_REALTIME_CALL_PROMPT_TEMPLATE)
+                                + (AVATAR_CALL_INSTRUCTIONS if protocol.animation_tools else '')
+                            ),
+                            'audio': {
+                                'input': {
+                                    'format': {'type': 'audio/pcm', 'rate': 24000},
+                                    'transcription': {'model': config['audio.realtime.transcription_model']},
+                                    # Wait for the finalized transcript before requesting a response. This gives
+                                    # every function call an unambiguous input_item_id, even during barge-in.
+                                    'turn_detection': {
+                                        'type': 'server_vad',
+                                        # The client pauses playback until speech is confirmed.
+                                        'interrupt_response': False,
+                                        'create_response': False,
+                                    },
+                                    **(config.get('audio.realtime.input_params') or {}),
+                                },
+                                'output': {'format': {'type': 'audio/pcm', 'rate': 24000}, 'voice': voice},
+                            },
+                            'tools': [CHAT_TOOL, *protocol.animation_tools],
+                            'tool_choice': 'auto',
+                        },
+                    }
+                )
+                event = await upstream.receive_json()
+                if event.get('type') != 'session.updated':
+                    raise ValueError('Provider rejected voice configuration. Check model, voice, and transcription model.')
         await ws.send_json({'type': 'bridge.ready', 'model': voice_model, 'voice': voice, 'sample_rate': 24000})
 
         async def client_events():
@@ -532,6 +556,19 @@ async def realtime_call(ws: WebSocket):
                     continue
                 if event['type'] == 'bridge.result':
                     protocol.requested.add(f'result:{event["call_id"]}')
+                if adapter is not None:
+                    # protocol.command above validated the command; the
+                    # adapter translates it to Gemini's dialect (and
+                    # swallows bridge.respond: Gemini auto-responds).
+                    translated = dict(event)
+                    if event['type'] == 'bridge.status':
+                        translated['text'] = (
+                            f"Say this briefly in the user's language: {CALL_STATUSES[event['status']]}"
+                        )
+                    for item in adapter.client_message(translated):
+                        async with asyncio.timeout(5):
+                            await upstream.send_json(item)
+                    continue
                 for item in command if isinstance(command, list) else [command]:
                     async with asyncio.timeout(5):
                         await upstream.send_json(item)
@@ -543,6 +580,19 @@ async def realtime_call(ws: WebSocket):
                 event = message.json()
                 if not isinstance(event, dict):
                     raise ValueError('Invalid provider event')
+                if adapter is not None:
+                    for bridge_event in adapter.provider_events(event):
+                        # Keep CallProtocol state (transcripts, responses,
+                        # audio lengths, function calls) in sync so client
+                        # command validation works exactly as for OpenAI.
+                        protocol.observe(bridge_event)
+                        async with asyncio.timeout(5):
+                            await ws.send_json(bridge_event)
+                    queued = adapter.take_queued_context()
+                    if queued is not None:
+                        async with asyncio.timeout(5):
+                            await upstream.send_json(queued)
+                    continue
                 kind = event.get('type', '')
                 if kind == 'error' and event.get('error', {}).get('code') == 'response_cancel_not_active':
                     continue  # Server VAD may finish cancellation before our explicit cancel arrives.

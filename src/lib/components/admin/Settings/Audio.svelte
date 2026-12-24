@@ -46,6 +46,7 @@
 		AUTH_TYPE: 'api_key',
 		OPENAI_API_BASE_URL: 'https://api.openai.com/v1',
 		OPENAI_API_KEY: '',
+		GEMINI_API_KEY: '',
 		MODEL: 'gpt-realtime-2.1-mini',
 		VOICE: 'marin',
 		TRANSCRIPTION_MODEL: 'gpt-transcribe',
@@ -99,6 +100,7 @@
 		AUDIO_REALTIME_AUTH_TYPE: realtime.AUTH_TYPE,
 		AUDIO_REALTIME_OPENAI_API_BASE_URL: realtime.OPENAI_API_BASE_URL,
 		AUDIO_REALTIME_OPENAI_API_KEY: realtime.OPENAI_API_KEY,
+		AUDIO_REALTIME_GEMINI_API_KEY: realtime.GEMINI_API_KEY,
 		AUDIO_REALTIME_MODEL: realtime.MODEL,
 		AUDIO_REALTIME_VOICE: realtime.VOICE,
 		AUDIO_REALTIME_TRANSCRIPTION_MODEL: realtime.TRANSCRIPTION_MODEL,
@@ -143,6 +145,7 @@
 			realtime.PROVIDER === 'azure' ? 'settings.audio.realtime.azureUrl' : 'API Base URL'
 		),
 		AUDIO_REALTIME_OPENAI_API_KEY: $i18n.t('API Key'),
+		AUDIO_REALTIME_GEMINI_API_KEY: $i18n.t('API Key'),
 		AUDIO_REALTIME_MODEL: $i18n.t(
 			realtime.PROVIDER === 'azure' ? 'settings.audio.realtime.deployment' : 'Voice Model'
 		),
@@ -434,10 +437,20 @@
 					<SettingsSelect
 						id={`${labelId}-control`}
 						bind:value={realtime.PROVIDER}
-						on:change={() => (realtime.AUTH_TYPE = 'api_key')}
+						on:change={() => {
+							realtime.AUTH_TYPE = 'api_key';
+							if (realtime.PROVIDER === 'gemini') {
+								if (realtime.MODEL.startsWith('gpt-')) realtime.MODEL = 'gemini-3.8-live';
+								if (realtime.VOICE === 'marin') realtime.VOICE = 'Kore';
+							} else if (realtime.MODEL.startsWith('gemini-')) {
+								realtime.MODEL = 'gpt-realtime-2.1-mini';
+								if (realtime.VOICE === 'Kore') realtime.VOICE = 'marin';
+							}
+						}}
 					>
 						<option value="openai">{$i18n.t('settings.audio.realtime.openai')}</option>
 						<option value="azure">{$i18n.t('Azure OpenAI')}</option>
+						<option value="gemini">{$i18n.t('Google Gemini Live')}</option>
 					</SettingsSelect>
 				</AdminSettingRow>
 				{#if realtime.PROVIDER === 'azure'}
@@ -454,7 +467,11 @@
 						</SettingsSelect>
 					</AdminSettingRow>
 				{/if}
-				<div class="grid grid-cols-1 gap-2" class:sm:grid-cols-2={realtime.AUTH_TYPE === 'api_key'}>
+				<div
+					class="grid grid-cols-1 gap-2"
+					class:sm:grid-cols-2={realtime.AUTH_TYPE === 'api_key' && realtime.PROVIDER !== 'gemini'}
+				>
+					{#if realtime.PROVIDER !== 'gemini'}
 					<AdminSettingField
 						label={$i18n.t(
 							realtime.PROVIDER === 'azure' ? 'settings.audio.realtime.azureUrl' : 'API Base URL'
@@ -470,14 +487,24 @@
 							bind:value={realtime.OPENAI_API_BASE_URL}
 						/>
 					</AdminSettingField>
+					{/if}
 					{#if realtime.AUTH_TYPE === 'api_key'}
 						<AdminSettingField label={$i18n.t('API Key')}>
-							<SensitiveInput
-								variant="settings"
-								placeholder={$i18n.t('API Key')}
-								bind:value={realtime.OPENAI_API_KEY}
-								required
-							/>
+							{#if realtime.PROVIDER === 'gemini'}
+								<SensitiveInput
+									variant="settings"
+									placeholder={$i18n.t('Gemini API Key')}
+									bind:value={realtime.GEMINI_API_KEY}
+									required
+								/>
+							{:else}
+								<SensitiveInput
+									variant="settings"
+									placeholder={$i18n.t('API Key')}
+									bind:value={realtime.OPENAI_API_KEY}
+									required
+								/>
+							{/if}
 						</AdminSettingField>
 					{/if}
 				</div>
@@ -495,7 +522,7 @@
 							id="realtime-model"
 							class={inputClass}
 							bind:value={realtime.MODEL}
-							placeholder="gpt-realtime-2.1-mini"
+							placeholder={realtime.PROVIDER === 'gemini' ? 'gemini-3.8-live' : 'gpt-realtime-2.1-mini'}
 						/>
 					</AdminSettingField>
 					<AdminSettingField label={$i18n.t('Voice')} forId="realtime-call-voice">
@@ -503,10 +530,11 @@
 							id="realtime-call-voice"
 							class={inputClass}
 							bind:value={realtime.VOICE}
-							placeholder="marin"
+							placeholder={realtime.PROVIDER === 'gemini' ? 'Kore' : 'marin'}
 						/>
 					</AdminSettingField>
 				</div>
+				{#if realtime.PROVIDER !== 'gemini'}
 				<AdminSettingField
 					label={$i18n.t('Input Transcription Model')}
 					forId="realtime-transcription-model"
@@ -530,6 +558,7 @@
 						placeholder={$i18n.t('Enter additional parameters in JSON format')}
 					/>
 				</AdminSettingField>
+				{/if}
 				<AdminSettingField label={$i18n.t('Prompt Template')} forId="realtime-prompt-template">
 					<Textarea
 						id="realtime-prompt-template"

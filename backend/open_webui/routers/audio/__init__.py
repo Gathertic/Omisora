@@ -101,6 +101,7 @@ REALTIME_CONFIG_KEYS = {
     'AUTH_TYPE': 'audio.realtime.auth_type',
     'OPENAI_API_BASE_URL': 'audio.realtime.openai.api_base_url',
     'OPENAI_API_KEY': 'audio.realtime.openai.api_key',
+    'GEMINI_API_KEY': 'audio.realtime.gemini.api_key',
     'MODEL': 'audio.realtime.model',
     'VOICE': 'audio.realtime.voice',
     'TRANSCRIPTION_MODEL': 'audio.realtime.transcription_model',
@@ -308,10 +309,11 @@ class STTConfigForm(BaseModel):
 
 class RealtimeConfigForm(BaseModel):
     ENABLED: bool = False
-    PROVIDER: Literal['openai', 'azure'] = 'openai'
+    PROVIDER: Literal['openai', 'azure', 'gemini'] = 'openai'
     AUTH_TYPE: Literal['api_key', 'microsoft_entra_id'] = 'api_key'
     OPENAI_API_BASE_URL: str = 'https://api.openai.com/v1'
     OPENAI_API_KEY: str = ''
+    GEMINI_API_KEY: str = ''
     MODEL: str = Field(default='gpt-realtime-2.1-mini', min_length=1, max_length=200)
     VOICE: str = Field(default='marin', min_length=1, max_length=200)
     TRANSCRIPTION_MODEL: str = Field(default='gpt-transcribe', min_length=1, max_length=200)
