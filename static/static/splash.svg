@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" role="img" aria-label="Omisora">
+	<title>Omisora</title>
+	<defs>
+		<linearGradient id="aurora" x1="0%" y1="0%" x2="100%" y2="100%">
+			<stop offset="0%" stop-color="#14E5C5" />
+			<stop offset="38%" stop-color="#38BDF8" />
+			<stop offset="72%" stop-color="#8B5CF6" />
+			<stop offset="100%" stop-color="#F472B6" />
+		</linearGradient>
+	</defs>
+	<g transform="translate(10 10) scale(0.390625)">
+		<circle cx="256" cy="256" r="196" fill="none" stroke="url(#aurora)" stroke-width="59" />
+		<g fill="url(#aurora)">
+			<rect x="146" y="205" width="28" height="102" rx="14" />
+			<rect x="196" y="169" width="28" height="174" rx="14" />
+			<rect x="242" y="138" width="28" height="236" rx="14" />
+			<rect x="288" y="169" width="28" height="174" rx="14" />
+			<rect x="338" y="205" width="28" height="102" rx="14" />
+		</g>
+	</g>
+	<text x="245" y="145" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="92" font-weight="600" letter-spacing="-2" fill="#18181b">Omisora</text>
+</svg>

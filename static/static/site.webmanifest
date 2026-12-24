@@ -3,6 +3,12 @@
   "short_name": "Omisora",
   "icons": [
     {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
       "src": "/static/web-app-manifest-192x192.png",
       "sizes": "192x192",
       "type": "image/png",

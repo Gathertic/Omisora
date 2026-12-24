@@ -6,18 +6,18 @@
 		visual, textual, symbolic identifiers, metadata, and surrounding UI.
 		Do not alter, remove, obscure, or replace it except as LICENSE permits:
 		https://docs.openwebui.com/license. -->
+		<link
+			rel="icon"
+			type="image/svg+xml"
+			href="/static/favicon.svg"
+			crossorigin="use-credentials"
+		/>
 		<link rel="icon" type="image/png" href="/static/favicon.png" crossorigin="use-credentials" />
 		<link
 			rel="icon"
 			type="image/png"
 			href="/static/favicon-96x96.png"
 			sizes="96x96"
-			crossorigin="use-credentials"
-		/>
-		<link
-			rel="icon"
-			type="image/svg+xml"
-			href="/static/favicon.svg"
 			crossorigin="use-credentials"
 		/>
 		<link rel="shortcut icon" href="/static/favicon.ico" crossorigin="use-credentials" />
@@ -114,8 +114,8 @@
 				// Do not alter, remove, obscure, or replace them except as LICENSE permits:
 				// https://docs.openwebui.com/license.
 				const preloadHref = document.documentElement.classList.contains('dark')
-					? '/static/splash-dark.png'
-					: '/static/splash.png';
+					? '/static/splash-dark.svg'
+					: '/static/splash.svg';
 				const preload = document.createElement('link');
 				preload.rel = 'preload';
 				preload.as = 'image';
@@ -171,9 +171,15 @@
 					// LICENSE covers this Open WebUI splash logo.
 					// Do not alter, remove, obscure, or replace it except as LICENSE permits:
 					// https://docs.openwebui.com/license.
-					logo.src = document.documentElement.classList.contains('dark')
+					const splashPng = document.documentElement.classList.contains('dark')
 						? '/static/splash-dark.png'
 						: '/static/splash.png';
+					logo.onerror = () => {
+						if (!logo.src.endsWith('.png')) logo.src = splashPng;
+					};
+					logo.src = document.documentElement.classList.contains('dark')
+						? '/static/splash-dark.svg'
+						: '/static/splash.svg';
 					logo.alt = '';
 					splash.prepend(logo);
 				})();
