@@ -67,6 +67,14 @@ export function getBridgeTurnState(message: any) {
 	return 'completed';
 }
 
+export type BackgroundTask = {
+	id: string;
+	label: string;
+	status: 'working' | 'done' | 'failed';
+	thumbnailUrl?: string;
+	assistantId?: string;
+};
+
 /** One browser call, with no provider credentials and no alternate chat execution path. */
 export class RealtimeCall {
 	connected = false;
@@ -82,6 +90,13 @@ export class RealtimeCall {
 	inputLevel = 0;
 	outputLevel = 0;
 	error = '';
+	// Live caption for the call UI: latest user transcript or the streaming
+	// assistant transcript. Display only; history saving is unchanged.
+	caption = '';
+	captionFromUser = false;
+	// Long tasks (image/design/...) running in chat while the call continues.
+	// Shown as progress chips in the call overlay; never blocks speaking.
+	backgroundTasks: BackgroundTask[] = [];
 	animationPlayer?: (name: string) => string;
 	animationInterruption = 0;
 	private animationCalls = new Set<string>();
@@ -121,6 +136,9 @@ export class RealtimeCall {
 	async connect(token: string) {
 		if (this.connected || this.connecting) return;
 		this.error = '';
+		this.caption = '';
+		this.captionFromUser = false;
+		this.backgroundTasks = [];
 		this.connecting = true;
 		this.options.change();
 		const session = ++this.session;
@@ -367,6 +385,7 @@ export class RealtimeCall {
 			if (this.muted) return;
 			this.receivingSpeech = event.item_id;
 			this.userSpeaking = !this.muted;
+			if (!this.captionFromUser) this.caption = '';
 			// VAD is provisional: retain the audio so a noise-only turn can resume it.
 			this.audio?.port.postMessage({ type: 'pause', paused: true });
 		} else if (type === 'input_audio_buffer.speech_stopped') {
@@ -383,7 +402,11 @@ export class RealtimeCall {
 			if (this.inputs.has(event.item_id)) return;
 			const failed = type === 'conversation.item.input_audio_transcription.failed';
 			const text = failed ? '' : event.transcript?.trim();
-			if (text) this.stopSpeaking();
+			if (text) {
+				this.caption = text;
+				this.captionFromUser = true;
+				this.stopSpeaking();
+			}
 			if (!this.receivingSpeech) this.audio?.port.postMessage({ type: 'pause', paused: false });
 			if (!text) {
 				// Empty VAD segments are not requests and must not produce assistant replies.
@@ -414,6 +437,8 @@ export class RealtimeCall {
 				})
 				.catch(() => this.fail('Could not save the spoken message.'));
 		} else if (type === 'response.created') {
+			this.caption = '';
+			this.captionFromUser = false;
 			this.responseRequested = false;
 			this.activeResponse = event.response.id;
 			if (this.cancelRequested) {
@@ -454,13 +479,21 @@ export class RealtimeCall {
 			);
 		} else if (type === 'response.output_audio_transcript.delta') {
 			const response = this.responses.get(event.response_id);
-			if (response)
+			if (response && !this.interrupted.has(event.response_id)) {
 				response.speech.set(
 					event.item_id,
 					(response.speech.get(event.item_id) ?? '') + event.delta
 				);
+				this.caption = (this.captionFromUser ? '' : this.caption) + event.delta;
+				this.captionFromUser = false;
+				if (this.caption.length > 400) this.caption = this.caption.slice(-400);
+			}
 		} else if (type === 'response.output_audio_transcript.done') {
 			this.responses.get(event.response_id)?.speech.set(event.item_id, event.transcript);
+			if (event.transcript && !this.interrupted.has(event.response_id)) {
+				this.caption = event.transcript.slice(-400);
+				this.captionFromUser = false;
+			}
 		} else if (
 			type === 'response.output_item.done' &&
 			event.item?.type === 'function_call' &&
@@ -488,6 +521,25 @@ export class RealtimeCall {
 					response.animationFailed ||= status !== 'started' && status !== 'cancelled';
 				}
 				this.send({ type: 'bridge.animation.result', call_id: event.item.call_id, status });
+				return;
+			}
+			if (event.item.name === 'start_background_task') {
+				if (!response || this.calls.has(event.item.call_id)) return;
+				const bgArgs = JSON.parse(event.item.arguments);
+				if (typeof bgArgs.request !== 'string' || !bgArgs.request.trim())
+					throw new Error('Invalid function arguments');
+				const bgInput = this.inputs.get(response.metadata?.input_item_id);
+				if (!bgInput) {
+					this.send({
+						type: 'bridge.result',
+						call_id: event.item.call_id,
+						status: 'failed',
+						answer: 'The background task could not be started. No task is running.'
+					});
+					this.enqueue({ type: 'bridge.respond', call_id: event.item.call_id });
+					return;
+				}
+				this.startBackgroundTask(event.item.call_id, bgArgs.request.trim(), bgInput, response);
 				return;
 			}
 			if (
@@ -591,10 +643,113 @@ export class RealtimeCall {
 		this.options.change();
 	}
 
+	// Background work: acknowledge immediately so the conversation continues,
+	// run the task through the normal chat submit path (selected chat model
+	// with its configured tools/features, e.g. image generation when enabled),
+	// deliver the result into chat, then announce completion at an idle moment
+	// via the idle-gated command queue (flush waits for silence).
+	private startBackgroundTask(
+		callId: string,
+		request: string,
+		input: { text: string; userId: Promise<string>; modelId: string },
+		response: any
+	) {
+		const task: BackgroundTask = {
+			id: callId,
+			label: request.length > 80 ? `${request.slice(0, 80)}…` : request,
+			status: 'working'
+		};
+		this.backgroundTasks = [...this.backgroundTasks.slice(-3), task];
+		const turn: VoiceTurn = {
+			callId,
+			inputId: response.metadata?.input_item_id,
+			userId: '',
+			modelId: input.modelId,
+			finished: false,
+			approval: false
+		};
+		this.calls.set(callId, turn);
+		response.delegated = true;
+		this.send({
+			type: 'bridge.result',
+			call_id: callId,
+			status: 'started',
+			answer:
+				'Background task started and is running in chat. Briefly tell the user it is being ' +
+				'made in the background and that you can keep talking. Do not claim it is finished.'
+		});
+		this.enqueue({ type: 'bridge.respond', call_id: callId });
+		this.options.change();
+
+		const session = this.session;
+		const fail = () => {
+			if (task.status !== 'working') return;
+			task.status = 'failed';
+			turn.finished = true;
+			this.backgroundTasks = [...this.backgroundTasks];
+			if (session === this.session && this.connected)
+				this.enqueue({ type: 'bridge.status', status: 'background_failed' });
+			this.options.change();
+		};
+		void (async () => {
+			turn.userId = await input.userId;
+			await this.metadata;
+			// Chat submit defers while another reply is generating; queue
+			// briefly instead of failing the task outright.
+			for (let attempt = 0; attempt < 20; attempt++) {
+				if (session !== this.session) return;
+				const result = await this.options.submit(input.text, {
+					_raw: true,
+					bridge: { userMessageId: turn.userId, modelId: turn.modelId }
+				});
+				if (result?.status === 'submitted' && result.assistantMessageId) {
+					turn.assistantId = result.assistantMessageId;
+					turn.runIds = result.runIds;
+					task.assistantId = result.assistantMessageId;
+					this.saveSpeech(response);
+					this.update();
+					return;
+				}
+				if (result?.status !== 'deferred') break;
+				await new Promise((resolve) => setTimeout(resolve, 3000));
+			}
+			fail();
+		})().catch(fail);
+	}
+
+	private backgroundThumbnail(message: any): string | undefined {
+		const file = (message?.files ?? []).find(
+			(item: any) => item?.type === 'image' && typeof item.url === 'string'
+		);
+		if (file) return file.url;
+		const match = this.options.visibleText(message)?.match(/!\[[^\]]*\]\(([^)\s]+)\)/);
+		return match?.[1];
+	}
+
 	update() {
 		this.syncContext();
+		// Poll background tasks even when no foreground delegation is pending.
+		for (const task of this.backgroundTasks) {
+			if (task.status !== 'working' || !task.assistantId) continue;
+			const message = this.options.message(task.assistantId);
+			const state = getBridgeTurnState(message);
+			if (state === 'completed') {
+				task.status = 'done';
+				task.thumbnailUrl = this.backgroundThumbnail(message);
+				this.backgroundTasks = [...this.backgroundTasks];
+				if (this.connected) this.enqueue({ type: 'bridge.status', status: 'background_done' });
+			} else if (state === 'failed' || state === 'cancelled') {
+				task.status = 'failed';
+				this.backgroundTasks = [...this.backgroundTasks];
+				if (this.connected)
+					this.enqueue({ type: 'bridge.status', status: 'background_failed' });
+			}
+		}
 		const turn = this.pending;
-		if (!turn?.assistantId || turn.finished || !this.connected) return;
+		if (!turn?.assistantId || turn.finished || !this.connected) {
+			this.options.change();
+			return;
+		}
 		const message = this.options.message(turn.assistantId);
 		const state = getBridgeTurnState(message);
 		this.approval = state === 'approval';
@@ -778,6 +933,8 @@ export class RealtimeCall {
 		this.audio = undefined;
 		this.connected = this.connecting = this.speaking = this.working = this.approval = false;
 		this.inputLevel = this.outputLevel = 0;
+		this.caption = '';
+		this.captionFromUser = false;
 		this.playbackActive = false;
 		this.responseRequested = false;
 		this.cancelRequested = false;

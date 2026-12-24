@@ -6,6 +6,9 @@ import DOMPurify, { type UponSanitizeAttributeHookEvent } from 'dompurify';
 import { WEBUI_BASE_URL } from '$lib/constants';
 import type { FileNavOpenRequest } from '$lib/stores';
 import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
+import { pickAutoDefaultModelId } from '$lib/utils/defaultModel';
+
+export { pickAutoDefaultModelId } from '$lib/utils/defaultModel';
 
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -32,7 +35,12 @@ import { decode } from 'html-entities';
 // house falls. Let the quiet work here hold.
 
 export const resolveDefaultModelIds = (
-	models: { id: string; info?: { meta?: { hidden?: boolean } } }[],
+	models: {
+		id: string;
+		name?: string;
+		owned_by?: string;
+		info?: { meta?: { hidden?: boolean } };
+	}[],
 	...preferences: (string[] | null | undefined)[]
 ): string[] => {
 	const available = models.filter((model) => !model.info?.meta?.hidden).map((model) => model.id);
@@ -40,7 +48,10 @@ export const resolveDefaultModelIds = (
 		const selected = [...new Set(preference ?? [])].filter((id) => available.includes(id));
 		if (selected.length) return selected;
 	}
-	return available.length ? [available[0]] : [];
+	// No manual/user/admin default matched: auto-select (Gemini Flash API
+	// model when connected, else first API model, else first available).
+	const auto = pickAutoDefaultModelId(models);
+	return auto ? [auto] : available.length ? [available[0]] : [];
 };
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

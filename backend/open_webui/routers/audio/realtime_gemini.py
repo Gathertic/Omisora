@@ -77,9 +77,11 @@ def _function_declarations(tools: list[dict]) -> list[dict]:
                 'name': tool['name'],
                 'description': tool.get('description', ''),
                 'parameters': parameters,
-                # Synchronous: the model waits for the chat-model result
-                # instead of talking over the delegation.
-                'behavior': 'BLOCKING',
+                # Chat delegation is synchronous: the model waits for the
+                # result instead of talking over it. Background tasks are
+                # NON_BLOCKING so the conversation continues while they run;
+                # completion is announced later via bridge.status text.
+                'behavior': 'NON_BLOCKING' if tool['name'] == 'start_background_task' else 'BLOCKING',
             }
         )
     return declarations
@@ -195,19 +197,16 @@ class GeminiLiveAdapter:
             call_id = event['call_id']
             name = self._tool_calls.pop(call_id, 'generate_chat_completion')
             self._pending_call_id = call_id
-            return [
-                {
-                    'toolResponse': {
-                        'functionResponses': [
-                            {
-                                'id': call_id,
-                                'name': name,
-                                'response': {'status': event['status'], 'answer': event['answer']},
-                            }
-                        ]
-                    }
-                }
-            ]
+            function_response = {
+                'id': call_id,
+                'name': name,
+                'response': {'status': event['status'], 'answer': event['answer']},
+            }
+            if event['status'] == 'started':
+                # Background task acknowledgement: let the model confirm at
+                # the next idle moment instead of interrupting speech.
+                function_response['scheduling'] = 'WHEN_IDLE'
+            return [{'toolResponse': {'functionResponses': [function_response]}}]
         if kind == 'bridge.animation.result':
             call_id = event['call_id']
             name = self._tool_calls.pop(call_id, 'play_animation')

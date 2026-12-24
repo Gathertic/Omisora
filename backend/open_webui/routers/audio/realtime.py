@@ -34,6 +34,8 @@ CALL_STATUSES = {
     'working': 'I am working on your request.',
     'approval': 'Please review the approval or question in chat. I will wait for you there.',
     'deferred': 'Please complete the required settings or confirmation in chat, then try again.',
+    'background_done': 'Your background task is finished and the result is ready in chat.',
+    'background_failed': 'Your background task could not be completed. Ask me to retry if you want.',
 }
 
 CHAT_TOOL = {
@@ -45,6 +47,24 @@ CHAT_TOOL = {
     'previous function result already answers them. Do not use for small talk, acknowledgments, '
     'call status, clarification, repeating or rephrasing an available answer, or duplicating '
     'pending or completed work.',
+    'parameters': {
+        'type': 'object',
+        'properties': {'request': {'type': 'string'}},
+        'required': ['request'],
+        'additionalProperties': False,
+    },
+}
+
+BACKGROUND_TOOL = {
+    'type': 'function',
+    'name': 'start_background_task',
+    'description': 'Start a long-running creation task in the background while this voice conversation '
+    'continues: image or design generation, a poster/banner/thumbnail, or other work that takes a '
+    'while and whose result belongs in chat. Put the complete task description in request. The tool '
+    'returns immediately with status started; briefly tell the user it is being made in the background '
+    'and keep talking. Never claim the result is ready until a later status message says so. Do not '
+    'use for questions or anything the user needs answered right now; use generate_chat_completion '
+    'for those. Do not duplicate a background task that is already running.',
     'parameters': {
         'type': 'object',
         'properties': {'request': {'type': 'string'}},
@@ -73,6 +93,7 @@ class CallProtocol:
         self.transcripts = set()
         self.requested = set()
         self.functions = set()
+        self.background_functions = set()
         self.results = {}
         self.audio = {}
         self.responses = set()
@@ -112,7 +133,7 @@ class CallProtocol:
                     self.animation_calls[item['call_id']] = (event['response_id'], valid)
                     self.animation_responses.add(event['response_id'])
                     return
-                if item.get('name') != 'generate_chat_completion':
+                if item.get('name') not in {'generate_chat_completion', 'start_background_task'}:
                     raise ValueError('Unexpected voice function')
                 args = JSONCodec.loads(item.get('arguments', ''))
                 if not isinstance(args, dict) or set(args) != {'request'} or not isinstance(args['request'], str):
@@ -120,6 +141,8 @@ class CallProtocol:
                 if not 0 < len(args['request'].strip()) <= 32000:
                     raise ValueError('Invalid voice function request')
                 self.functions.add(item['call_id'])
+                if item['name'] == 'start_background_task':
+                    self.background_functions.add(item['call_id'])
         elif kind == 'response.output_audio.delta':
             key = (event['item_id'], event['content_index'])
             pcm = base64.b64decode(event['delta'], validate=True)
@@ -237,7 +260,7 @@ class CallProtocol:
                 if k in {'input_item_id', 'call_id'}
             }
             # A gesture cannot cause a chain of gesture-only replies. Chat delegation remains available.
-            tools = [] if 'call_id' in metadata else [CHAT_TOOL]
+            tools = [] if 'call_id' in metadata else [CHAT_TOOL, BACKGROUND_TOOL]
             return {
                 'type': 'response.create',
                 'response': {
@@ -249,11 +272,16 @@ class CallProtocol:
         if kind == 'bridge.result' and set(event) == {'type', 'call_id', 'status', 'answer'}:
             if event['call_id'] not in self.functions:
                 raise ValueError('Unknown or resolved function call')
-            if event['status'] not in {'completed', 'failed', 'cancelled', 'deferred'}:
+            if event['status'] not in {'completed', 'failed', 'cancelled', 'deferred', 'started'}:
+                raise ValueError('Invalid function result')
+            # 'started' is the background-task acknowledgement only; a chat
+            # delegation must still resolve with a real outcome.
+            if event['status'] == 'started' and event['call_id'] not in self.background_functions:
                 raise ValueError('Invalid function result')
             if not isinstance(event['answer'], str) or len(event['answer']) > 100000:
                 raise ValueError('Invalid function answer')
             self.functions.remove(event['call_id'])
+            self.background_functions.discard(event['call_id'])
             self.results[event['call_id']] = event['status']
             return {
                 'type': 'conversation.item.create',
@@ -491,7 +519,7 @@ async def realtime_call(ws: WebSocket):
             )
             if is_gemini:
                 await upstream.send_json(
-                    gemini_setup_message(voice_model, voice, instructions, [CHAT_TOOL, *protocol.animation_tools])
+                    gemini_setup_message(voice_model, voice, instructions, [CHAT_TOOL, BACKGROUND_TOOL, *protocol.animation_tools])
                 )
                 event = await upstream.receive_json()
                 if not isinstance(event, dict) or 'setupComplete' not in event:
@@ -526,7 +554,7 @@ async def realtime_call(ws: WebSocket):
                                 },
                                 'output': {'format': {'type': 'audio/pcm', 'rate': 24000}, 'voice': voice},
                             },
-                            'tools': [CHAT_TOOL, *protocol.animation_tools],
+                            'tools': [CHAT_TOOL, BACKGROUND_TOOL, *protocol.animation_tools],
                             'tool_choice': 'auto',
                         },
                     }

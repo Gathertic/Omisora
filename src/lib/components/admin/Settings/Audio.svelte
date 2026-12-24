@@ -40,15 +40,17 @@
 	// $i18n.t('settings.audio.realtime.deployment');
 	// $i18n.t('Voice Model');
 	// $i18n.t('OpenAI API Base URL');
+	// Initial values mirror the backend fresh-install defaults (Gemini Live);
+	// the saved config replaces them as soon as it loads.
 	let realtime: RealtimeConfig & { REALTIME_CALL_PROMPT_TEMPLATE: string } = {
-		ENABLED: false,
-		PROVIDER: 'openai',
+		ENABLED: true,
+		PROVIDER: 'gemini',
 		AUTH_TYPE: 'api_key',
 		OPENAI_API_BASE_URL: 'https://api.openai.com/v1',
 		OPENAI_API_KEY: '',
 		GEMINI_API_KEY: '',
-		MODEL: 'gpt-realtime-2.1-mini',
-		VOICE: 'marin',
+		MODEL: 'gemini-3.8-live',
+		VOICE: 'Kore',
 		TRANSCRIPTION_MODEL: 'gpt-transcribe',
 		INPUT_PARAMS: null,
 		REALTIME_CALL_PROMPT_TEMPLATE: ''

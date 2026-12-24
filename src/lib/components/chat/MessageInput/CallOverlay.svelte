@@ -58,6 +58,21 @@
 	let readyAvatar = '';
 	let avatarSpeaking = false;
 	let outputLevel = 0;
+	// Omisora aurora state language, shared with the realtime overlay.
+	$: stdState = loading
+		? 'thinking'
+		: assistantSpeaking
+			? 'speaking'
+			: muted
+				? 'muted'
+				: hasStartedSpeaking
+					? 'user-speaking'
+					: 'listening';
+	$: stdLevel = assistantSpeaking
+		? Math.min(1, Math.max(0.35, outputLevel * 6))
+		: muted
+			? 0
+			: Math.min(1, rmsLevel * 4);
 	let callAudioElement: HTMLAudioElement;
 	let playbackContext: AudioContext | undefined;
 	let playbackSource: MediaElementAudioSourceNode | undefined;
@@ -928,8 +943,11 @@
 	<!-- A media element can only have one Web Audio source, even after its context closes. -->
 	<audio bind:this={callAudioElement} class="hidden"></audio>
 	<div
-		class="max-w-lg w-full h-full max-h-[100dvh] flex flex-col justify-between px-3 pb-3 md:px-6 md:pb-6"
+		class="omisora-standard-call max-w-lg w-full h-full max-h-[100dvh] flex flex-col justify-between px-3 pb-3 md:px-6 md:pb-6"
+		data-state={stdState}
+		style="--level: {stdLevel.toFixed(3)}"
 	>
+		<div class="omisora-aurora" aria-hidden="true"></div>
 		{#if camera}
 			<button
 				type="button"
@@ -1343,3 +1361,75 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	/* Light aurora restyle matching BridgeCallOverlay; layout/logic unchanged. */
+	.omisora-standard-call {
+		--c1: #14e5c5;
+		--c2: #38bdf8;
+		--c3: #2dd4bf;
+		--c4: #38bdf8;
+		--glow-opacity: 0.34;
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+	}
+	:global(.dark) .omisora-standard-call {
+		--glow-opacity: 0.5;
+	}
+	.omisora-standard-call[data-state='user-speaking'] {
+		--c3: #818cf8;
+		--c4: #14e5c5;
+	}
+	.omisora-standard-call[data-state='thinking'] {
+		--c1: #8b5cf6;
+		--c2: #fbbf24;
+		--c3: #6366f1;
+		--c4: #8b5cf6;
+	}
+	.omisora-standard-call[data-state='speaking'] {
+		--c1: #38bdf8;
+		--c2: #8b5cf6;
+		--c3: #f472b6;
+		--c4: #38bdf8;
+	}
+	.omisora-standard-call[data-state='muted'] {
+		--c1: #94a3b8;
+		--c2: #cbd5e1;
+		--c3: #94a3b8;
+		--c4: #e2e8f0;
+		--glow-opacity: 0.16;
+	}
+	.omisora-aurora {
+		position: absolute;
+		inset: -30% -20%;
+		z-index: -1;
+		background:
+			radial-gradient(45% 40% at 30% 35%, var(--c1), transparent 70%),
+			radial-gradient(45% 40% at 72% 30%, var(--c2), transparent 70%),
+			radial-gradient(50% 45% at 55% 78%, var(--c3), transparent 70%),
+			radial-gradient(40% 38% at 22% 82%, var(--c4), transparent 70%);
+		filter: blur(60px) saturate(calc(1 + var(--level, 0) * 0.7));
+		opacity: calc(var(--glow-opacity) * (0.55 + var(--level, 0) * 0.8));
+		animation: omisora-drift 7s ease-in-out infinite alternate;
+		pointer-events: none;
+	}
+	@keyframes omisora-drift {
+		from {
+			transform: translate(-2%, -1%);
+		}
+		to {
+			transform: translate(2%, 2%) scale(1.05);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.omisora-aurora {
+			animation: none;
+		}
+	}
+	@media (forced-colors: active) {
+		.omisora-aurora {
+			display: none;
+		}
+	}
+</style>

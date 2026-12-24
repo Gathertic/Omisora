@@ -977,6 +977,21 @@
 			($config?.audio?.stt?.engine !== 'web' &&
 				($_user?.role === 'admin' || ($_user?.permissions?.chat?.stt ?? true))));
 
+	// One-tap fast live: warm the realtime AudioWorklet module into the HTTP
+	// cache on hover/focus/idle so connecting does not wait on that fetch.
+	// No microphone access is requested here.
+	let realtimePreloaded = false;
+	const preloadRealtime = () => {
+		if (realtimePreloaded || !$config?.audio?.realtime?.enabled) return;
+		realtimePreloaded = true;
+		fetch(new URL('../../utils/realtime-audio.js', import.meta.url)).catch(() => {
+			realtimePreloaded = false;
+		});
+	};
+	$: if (showCallButton && $config?.audio?.realtime?.enabled && typeof window !== 'undefined') {
+		if ('requestIdleCallback' in window) requestIdleCallback(() => preloadRealtime());
+	}
+
 	$: if (webSearchCapableModels.length < selectedModelIds.length) webSearchEnabled = false;
 	$: if (imageGenerationCapableModels.length < selectedModelIds.length)
 		imageGenerationEnabled = false;
@@ -3156,6 +3171,8 @@
 														class=" bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 transition rounded-full p-[0.3125rem] self-center"
 														class:call-active={callActive}
 														type="button"
+														on:mouseenter={preloadRealtime}
+														on:focus={preloadRealtime}
 														on:click={async () => {
 															if (callActive) {
 																voiceCall.set(true);

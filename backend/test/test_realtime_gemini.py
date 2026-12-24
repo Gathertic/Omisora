@@ -222,5 +222,64 @@ class ProviderEventsTest(unittest.TestCase):
             adapter.provider_events({'goAway': {'timeLeft': '5s'}})
 
 
+class BackgroundTaskTest(unittest.TestCase):
+    def _tool(self, name):
+        return {
+            'type': 'function',
+            'name': name,
+            'description': 'x',
+            'parameters': {
+                'type': 'object',
+                'properties': {'request': {'type': 'string'}},
+                'required': ['request'],
+                'additionalProperties': False,
+            },
+        }
+
+    def test_background_tool_is_non_blocking_chat_tool_blocking(self):
+        msg = gemini.gemini_setup_message(
+            'gemini-3.8-live',
+            'Kore',
+            '',
+            [self._tool('generate_chat_completion'), self._tool('start_background_task')],
+        )
+        declarations = msg['setup']['tools'][0]['functionDeclarations']
+        behaviors = {d['name']: d['behavior'] for d in declarations}
+        self.assertEqual(behaviors['generate_chat_completion'], 'BLOCKING')
+        self.assertEqual(behaviors['start_background_task'], 'NON_BLOCKING')
+
+    def test_started_acknowledgement_scheduled_when_idle(self):
+        adapter = GeminiLiveAdapter()
+        events = adapter.provider_events(
+            {
+                'toolCall': {
+                    'functionCalls': [
+                        {'id': 'bg_1', 'name': 'start_background_task', 'args': {'request': 'poster banao'}}
+                    ]
+                }
+            }
+        )
+        item_done = [e for e in events if e['type'] == 'response.output_item.done'][0]
+        self.assertEqual(item_done['item']['name'], 'start_background_task')
+        messages = adapter.client_message(
+            {'type': 'bridge.result', 'call_id': 'bg_1', 'status': 'started', 'answer': 'started'}
+        )
+        response = messages[0]['toolResponse']['functionResponses'][0]
+        self.assertEqual(response['name'], 'start_background_task')
+        self.assertEqual(response['response']['status'], 'started')
+        self.assertEqual(response['scheduling'], 'WHEN_IDLE')
+
+    def test_completion_status_becomes_realtime_text(self):
+        adapter = GeminiLiveAdapter()
+        messages = adapter.client_message(
+            {
+                'type': 'bridge.status',
+                'status': 'background_done',
+                'text': "Say this briefly in the user's language: task finished",
+            }
+        )
+        self.assertEqual(messages[0]['realtimeInput']['text'].endswith('task finished'), True)
+
+
 if __name__ == '__main__':
     unittest.main()

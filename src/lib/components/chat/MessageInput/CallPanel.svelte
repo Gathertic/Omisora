@@ -20,19 +20,24 @@
 	let started = false;
 	const dispatch = createEventDispatcher();
 
+	// Decide synchronously so the call overlay (connecting animation) is on
+	// screen in the same frame as the tap — no blank wait, no modal, no
+	// model/provider selection. Connection itself starts on mount.
+	callMode =
+		bridge?.connected || bridge?.connecting || $config?.audio?.realtime?.enabled
+			? 'bridge'
+			: 'current';
+	const webSttUnsupported = callMode !== 'bridge' && $config?.audio?.stt?.engine === 'web';
+
 	const close = () => {
 		voiceCall.set(false);
 		dispatch('close');
 	};
 
 	onMount(() => {
-		callMode =
-			bridge?.connected || bridge?.connecting || $config?.audio?.realtime?.enabled
-				? 'bridge'
-				: 'current';
 		if (callMode === 'bridge') {
 			void bridge.connect(getAccessToken());
-		} else if ($config?.audio?.stt?.engine === 'web') {
+		} else if (webSttUnsupported) {
 			toast.error($i18n.t('Call feature is not supported when using Web STT engine'));
 			close();
 			return;
@@ -50,7 +55,7 @@
 		close();
 </script>
 
-{#if started}
+{#if !webSttUnsupported}
 	{#if callMode === 'bridge'}
 		<BridgeCallOverlay {bridge} {modelId} on:close />
 	{:else}

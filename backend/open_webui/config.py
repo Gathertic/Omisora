@@ -1685,8 +1685,14 @@ AUDIO_TTS_VOICE = os.getenv('AUDIO_TTS_VOICE', 'alloy')
 
 REALTIME_TTS_PROMPT_TEMPLATE = os.getenv('REALTIME_TTS_PROMPT_TEMPLATE')
 
-AUDIO_REALTIME_ENABLED = os.getenv('AUDIO_REALTIME_ENABLED', 'False').lower() == 'true'
-AUDIO_REALTIME_PROVIDER = os.getenv('AUDIO_REALTIME_PROVIDER', 'openai')
+# Omisora defaults: one-tap live voice via Gemini Live on fresh installs
+# (model/voice defaults below follow the provider). These are only defaults:
+# env vars override them, and config saved in the DB (Settings > Audio)
+# overrides both, so existing OpenAI/Azure/Standard setups are unchanged.
+# A Gemini API key still has to be entered in Settings > Audio before the
+# first call can connect.
+AUDIO_REALTIME_ENABLED = os.getenv('AUDIO_REALTIME_ENABLED', 'True').lower() == 'true'
+AUDIO_REALTIME_PROVIDER = os.getenv('AUDIO_REALTIME_PROVIDER', 'gemini')
 AUDIO_REALTIME_AUTH_TYPE = os.getenv('AUDIO_REALTIME_AUTH_TYPE', 'api_key')
 AUDIO_REALTIME_OPENAI_API_BASE_URL = os.getenv('AUDIO_REALTIME_OPENAI_API_BASE_URL', 'https://api.openai.com/v1')
 AUDIO_REALTIME_OPENAI_API_KEY = os.getenv('AUDIO_REALTIME_OPENAI_API_KEY', '')
