@@ -222,7 +222,7 @@
 				id="messages-container"
 			>
 				<header
-					class="sticky top-0 z-30 mx-auto w-full max-w-[58rem] shrink-0 bg-base-0 px-2 dark:bg-base-900"
+					class="sticky top-0 z-30 mx-auto w-full max-w-[50rem] shrink-0 bg-base-0 px-2 dark:bg-base-900"
 				>
 					<div
 						class="pointer-events-none absolute inset-x-0 top-full h-10 z-[-1] bg-linear-to-b from-base-0 to-transparent dark:from-base-900"

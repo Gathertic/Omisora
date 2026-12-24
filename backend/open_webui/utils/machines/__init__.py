@@ -892,11 +892,11 @@ async def upload_files_to_machine(request, user, files: list[dict], metadata: di
                 entry['machine_path'] = result['path']
             except Exception as error:
                 log.warning('File terminal upload failed (%s)', type(error).__name__)
-                entry['machine_error'] = 'File saved in Open WebUI, but upload to the selected terminal failed.'
+                entry['machine_error'] = 'File saved in Omisora, but upload to the selected terminal failed.'
     except Exception as error:
         log.warning('File terminal unavailable (%s)', type(error).__name__)
         for entry in files:
-            entry['machine_error'] = 'File saved in Open WebUI, but the selected terminal is unavailable.'
+            entry['machine_error'] = 'File saved in Omisora, but the selected terminal is unavailable.'
 
 
 async def save_tool_result_to_machine(request, user, metadata: dict | None, content: str) -> str | None:
@@ -938,7 +938,7 @@ async def _read_from_machine(
 
     resolved = await resolve_machine_connection(request, user, metadata)
     if not resolved:
-        raise ValueError('Reading files requires a machine connection reachable by Open WebUI.')
+        raise ValueError('Reading files requires a machine connection reachable by Omisora.')
     connection, headers, cookies = resolved
     base_url = get_machine_url(connection)
     async with get_machine_client(

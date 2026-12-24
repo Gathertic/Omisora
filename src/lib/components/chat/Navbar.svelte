@@ -191,7 +191,7 @@
 								{@render tabTitleEditor()}
 							{:else}
 								<h1
-									class="min-w-0 truncate md:py-1 text-start text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
+									class="min-w-0 truncate md:py-1 text-start text-[0.9375rem] font-medium text-base-800 dark:text-base-200"
 								>
 									{title || chat?.chat?.title || $i18n.t('New Chat')}
 								</h1>
@@ -215,7 +215,7 @@
 						<h1 class="sr-only">{$i18n.t('New Chat')}</h1>
 						<div class="pointer-events-none invisible flex max-w-full min-w-0 items-center gap-2">
 							<div
-								class="min-w-0 truncate md:py-1 text-start text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
+								class="min-w-0 truncate md:py-1 text-start text-[0.9375rem] font-medium text-base-800 dark:text-base-200"
 							>
 								{$i18n.t('New Chat')}
 							</div>

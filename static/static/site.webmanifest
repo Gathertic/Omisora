@@ -1,6 +1,6 @@
 {
-  "name": "Open WebUI",
-  "short_name": "WebUI",
+  "name": "Omisora",
+  "short_name": "Omisora",
   "icons": [
     {
       "src": "/static/web-app-manifest-192x192.png",

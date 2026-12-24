@@ -1776,7 +1776,7 @@
 					https://docs.openwebui.com/license. -->
 						<div
 							id="sidebar-webui-name"
-							class=" self-center truncate font-normal text-base-700 dark:text-base-200"
+							class=" self-center truncate text-[0.9375rem] font-medium tracking-tight text-base-800 dark:text-base-100"
 						>
 							{$WEBUI_NAME}
 						</div>

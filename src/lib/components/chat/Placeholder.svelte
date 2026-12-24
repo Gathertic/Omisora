@@ -13,7 +13,17 @@
 
 	import { updateFolderById } from '$lib/apis/folders';
 
-	import { config, user, selectedFolder, activeFolders, activity, activityView } from '$lib/stores';
+	import {
+		config,
+		user,
+		selectedFolder,
+		activeFolders,
+		activity,
+		activityView,
+		voiceCall,
+		showTabs,
+		WEBUI_NAME
+	} from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
 		resolveLocalizedModelDescription,
@@ -169,6 +179,47 @@
 		$user?.role !== 'admin' &&
 		$selectedFolder.user_id !== $user?.id &&
 		!$selectedFolder.write_access;
+
+	// Omisora starter chips: text chips fill the composer (editable, not sent);
+	// the voice chip starts the live call, teaching the waveform button.
+	const fillComposer = (text: string) => {
+		if (messageInput?.setText) {
+			messageInput.setText(text);
+		} else {
+			prompt = text;
+		}
+	};
+	const startVoiceChat = async () => {
+		if (callActive) {
+			voiceCall.set(true);
+			showTabs.set('voice');
+			return;
+		}
+		if (selectedModels.length > 1) {
+			toast.error($i18n.t('Select only one model to call'));
+			return;
+		}
+		if (!$config?.audio?.realtime?.enabled) {
+			// Standard call mode: confirm mic access first, like the composer button.
+			try {
+				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+				stream.getTracks().forEach((track) => track.stop());
+			} catch {
+				toast.error($i18n.t('Permission denied when accessing media devices'));
+				return;
+			}
+		}
+		voiceCall.set(true);
+		showTabs.set(true);
+	};
+	$: starterChips = [
+		{
+			label: $i18n.t('Explain something simply'),
+			prompt: $i18n.t('Explain this simply, step by step: ')
+		},
+		{ label: $i18n.t('Help me write'), prompt: $i18n.t('Help me write: ') },
+		{ label: $i18n.t('Plan my day'), prompt: $i18n.t('Help me plan my day: ') }
+	];
 </script>
 
 {#snippet composer(defaultPlaceholder = '')}
@@ -232,7 +283,16 @@
 	<div class="py-2 text-center text-3xl text-base-800 dark:text-base-100">
 		<div class="w-full flex flex-col justify-center items-center">
 			{#if showGreeting}
-				<h2 class="px-5 max-w-xl text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
+				<div
+					class="aurora-text text-[0.6875rem] font-semibold tracking-[0.22em] uppercase"
+					in:fade={{ duration: 100 }}
+				>
+					{$WEBUI_NAME}
+				</div>
+				<h2
+					class="px-5 max-w-xl text-[1.75rem] leading-tight font-medium tracking-tight line-clamp-2"
+					in:fade={{ duration: 100 }}
+				>
 					{greeting}
 				</h2>
 			{:else}
@@ -276,7 +336,7 @@
 					</div>
 
 					<h2
-						class=" text-2xl @sm:text-2xl line-clamp-1 flex items-center"
+						class=" text-[1.75rem] leading-tight font-medium tracking-tight line-clamp-1 flex items-center"
 						in:fade={{ duration: 100 }}
 					>
 						{#if selectedModelName}
@@ -295,6 +355,15 @@
 						{/if}
 					</h2>
 				</div>
+			{/if}
+
+			{#if !selectedModelDescription}
+				<p
+					class="mt-2 px-5 max-w-xl text-sm font-normal text-base-500 dark:text-base-400"
+					in:fade={{ duration: 100, delay: 50 }}
+				>
+					{$i18n.t('Chat, write, code — or tap the waveform and just talk.')}
+				</p>
 			{/if}
 
 			{#if selectedModelDescription}
@@ -356,8 +425,42 @@
 			class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:hidden"
 		></div>
 		<div class="relative">
-			{@render composer($i18n.t('How can I help you today?'))}
+			{@render composer($i18n.t('Message {{name}}…', { name: $WEBUI_NAME }))}
 		</div>
+		{#if !$selectedFolder}
+			<div class="relative mt-3 flex flex-wrap items-center justify-center gap-2 px-1">
+				{#each starterChips as chip (chip.label)}
+					<button
+						type="button"
+						class="omisora-chip rounded-full border border-base-200/80 bg-base-0/70 px-3.5 py-1.5 text-[0.8125rem] font-normal text-base-700 transition hover:-translate-y-px hover:text-base-950 dark:border-base-800 dark:bg-base-900/60 dark:text-base-300 dark:hover:text-base-0"
+						on:click={() => fillComposer(chip.prompt)}
+					>
+						{chip.label}
+					</button>
+				{/each}
+				{#if callEnabled}
+					<button
+						type="button"
+						class="omisora-chip omisora-chip-voice inline-flex items-center gap-1.5 rounded-full border border-transparent px-3.5 py-1.5 text-[0.8125rem] font-medium text-white transition hover:-translate-y-px"
+						on:click={startVoiceChat}
+					>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.25"
+							stroke-linecap="round"
+							class="size-3.5"
+							aria-hidden="true"
+						>
+							<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" />
+						</svg>
+						{$i18n.t('Talk in Hindi')}
+					</button>
+				{/if}
+			</div>
+		{/if}
 	</div>
 {/snippet}
 
@@ -394,7 +497,7 @@
 <div
 	class="w-full {$selectedFolder
 		? 'flex h-full min-h-0 flex-col overflow-hidden'
-		: 'm-auto max-w-[58rem] overflow-x-clip px-1 md:@3xl:px-20 py-24'} text-center"
+		: 'm-auto max-w-[50rem] overflow-x-clip px-1 md:@3xl:px-20 py-24'} text-center"
 >
 	<!-- In a folder, temporary mode shows on the composer alone. -->
 	{#if $temporary && !$selectedFolder}
@@ -459,3 +562,31 @@
 		{/if}
 	{/if}
 </div>
+
+<style>
+	/* Aurora gradient border on hover only; colour stays rationed (research D6). */
+	.omisora-chip:hover {
+		border-color: transparent;
+		background:
+			linear-gradient(var(--color-base-0), var(--color-base-0)) padding-box,
+			var(--aurora-gradient) border-box;
+	}
+	:global(.dark) .omisora-chip:hover {
+		background:
+			linear-gradient(var(--color-base-900), var(--color-base-900)) padding-box,
+			var(--aurora-gradient) border-box;
+	}
+	.omisora-chip-voice {
+		background: var(--aurora-gradient);
+		box-shadow: 0 4px 16px -4px color-mix(in oklab, var(--aurora-3) 55%, transparent);
+	}
+	.omisora-chip-voice:hover {
+		background: var(--aurora-gradient);
+		filter: brightness(1.07);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.omisora-chip:hover {
+			transform: none;
+		}
+	}
+</style>

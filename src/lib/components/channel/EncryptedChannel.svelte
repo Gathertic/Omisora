@@ -6,7 +6,7 @@
 	import { beforeNavigate } from '$app/navigation';
 	export let id = '';
 	import { get } from 'svelte/store';
-	import { socket, user, config, showSidebar, channels, settings, mobile } from '$lib/stores';
+	import { socket, user, config, showSidebar, channels, settings, mobile, WEBUI_NAME } from '$lib/stores';
 	import { canUseEncryption, consumeEntry, Conversation, type State } from '$lib/encryption/client';
 
 	import Navbar from '$lib/components/channel/Navbar.svelte';
@@ -114,7 +114,7 @@
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 </script>
 
-<PageTitle title={$i18n.t('Encrypted chat') + ' \u00b7 Open WebUI'} />
+<PageTitle title={$i18n.t('Encrypted chat') + ` \u00b7 ${$WEBUI_NAME}`} />
 <div
 	class="h-full max-h-full w-full min-w-0 flex flex-col {$showSidebar && !pageTab
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'

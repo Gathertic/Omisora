@@ -62,7 +62,7 @@ def tool_name(server_id, name):
 
 def unavailable(server_id, result):
     if isinstance(result, HTTPException) and result.status_code == 401:
-        return f'Sign in to {server_id} in Open WebUI first, then try again.'
+        return f'Sign in to {server_id} in Omisora first, then try again.'
     if result is None:
         return f'{server_id} is not an MCP connector you can use.'
     return f'{server_id} is unavailable: {result}'

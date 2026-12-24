@@ -382,8 +382,8 @@
 						class="flex {chatBubble ? `${isOwn ? 'justify-end' : 'justify-start'} pb-1` : 'w-full'}"
 					>
 						<div
-							class="rounded-3xl {chatBubble
-								? `max-w-[90%] px-4 py-1.5  bg-base-50 dark:bg-base-850 ${
+							class="rounded-[1.375rem] {chatBubble
+								? `max-w-[90%] sm:max-w-[75%] px-4 py-2 bg-base-100 dark:bg-base-800 ${
 										message.files ? (isOwn ? 'rounded-se-lg' : 'rounded-ss-lg') : ''
 									}`
 								: ' w-full'}"
@@ -411,7 +411,7 @@
 									</div>
 								{:else}
 									<div
-										class="whitespace-pre-wrap text-[0.90625rem]"
+										class="whitespace-pre-wrap text-base leading-[1.65]"
 										use:commentSurface={{
 											resource_type: 'chat',
 											resource_id: chatId,

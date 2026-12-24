@@ -818,7 +818,7 @@
 			{#if installingLocal || localMachine}
 				<p class="text-xs text-base-500">
 					{$i18n.t(
-						'Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.'
+						'Runs on the server Omisora runs on. Anyone you share it with can run commands there.'
 					)}
 				</p>
 			{/if}
@@ -1141,7 +1141,7 @@
 <ConfirmDialog
 	bind:show={showForceDelete}
 	message={$i18n.t(
-		"Couldn't reach the machine to uninstall Open Terminal. Remove it from Open WebUI anyway?"
+		"Couldn't reach the machine to uninstall Open Terminal. Remove it from Omisora anyway?"
 	)}
 	confirmLabel={$i18n.t('Remove')}
 	on:confirm={() => remove(true)}

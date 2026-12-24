@@ -30,6 +30,13 @@
 	--color-gray-850: oklch(0.27 0 0);
 	--color-gray-900: oklch(0.18 0 0);
 	--color-gray-950: oklch(0.14 0 0);
+
+	/* Omisora aurora accent (research D5): rationed to voice/focus/brand moments. */
+	--color-aurora-teal: #14e5c5;
+	--color-aurora-sky: #38bdf8;
+	--color-aurora-violet: #8b5cf6;
+	--color-aurora-rose: #f472b6;
+	--color-aurora-amber: #fbbf24;
 }
 
 /*
@@ -160,8 +167,37 @@
 }
 
 @layer base {
+	:root {
+		--aurora-1: #14e5c5;
+		--aurora-2: #38bdf8;
+		--aurora-3: #8b5cf6;
+		--aurora-4: #f472b6;
+		--aurora-gradient: linear-gradient(
+			120deg,
+			var(--aurora-1),
+			var(--aurora-2) 38%,
+			var(--aurora-3) 72%,
+			var(--aurora-4)
+		);
+		/* Chat reading column (messages + composer), ChatGPT-class width. */
+		--chat-column: 50rem;
+	}
+
 	html {
 		font-family: var(--font-sans);
+	}
+
+	/* Visible keyboard focus everywhere; component focus utilities still win. */
+	button:focus-visible,
+	a:focus-visible,
+	[role='button']:focus-visible,
+	[tabindex]:focus-visible {
+		outline: 2px solid color-mix(in oklab, var(--aurora-2) 75%, transparent);
+		outline-offset: 2px;
+	}
+
+	::selection {
+		background: color-mix(in oklab, var(--aurora-2) 28%, transparent);
 	}
 
 	pre {

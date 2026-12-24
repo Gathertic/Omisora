@@ -46,6 +46,7 @@
 		TTSWorker,
 		chatTabRequest,
 		visibleControls,
+		WEBUI_NAME,
 		imageModels,
 		videoModels
 	} from '$lib/stores';
@@ -2090,7 +2091,7 @@
 			<div
 				class="flex flex-col px-3 {($settings?.widescreenMode ?? null)
 					? 'max-w-full'
-					: 'max-w-[58rem]'} w-full"
+					: 'max-w-[50rem]'} w-full"
 			>
 				<div class="relative">
 					{#if typingUsers.length > 0}
@@ -2143,7 +2144,7 @@
 			<div
 				class="{($settings?.widescreenMode ?? null)
 					? 'max-w-full'
-					: 'max-w-[58rem]'} px-2 mx-auto inset-x-0"
+					: 'max-w-[50rem]'} px-2 mx-auto inset-x-0"
 			>
 				<div class="">
 					<input
@@ -2308,7 +2309,7 @@
 							id={inputId === 'chat-input' ? 'message-input-container' : `${inputId}-wrapper`}
 							data-composer-id={inputId}
 							inert={disabled && !isActive}
-							class="flex-1 flex flex-col relative w-full shadow-[0_6px_24px_-4px_rgba(0,0,0,0.1)] rounded-3xl border {$temporary
+							class="omisora-composer flex-1 flex flex-col relative w-full shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-[1.75rem] border {$temporary
 								? 'border-dashed border-base-300/70 dark:border-base-700/70'
 								: ' border-base-200/60 dark:border-base-800/40'} {($settings?.highContrastMode ??
 							false)
@@ -2506,7 +2507,7 @@
 															navigator.maxTouchPoints > 0 ||
 															navigator.msMaxTouchPoints > 0
 														)}
-													placeholder={placeholder ? placeholder : $i18n.t('Send a Message')}
+													placeholder={placeholder ? placeholder : $i18n.t('Message {{name}}…', { name: $WEBUI_NAME })}
 													largeTextAsFile={($settings?.largeTextAsFile ?? false) && !shiftKey}
 													autocomplete={$config?.features?.enable_autocomplete_generation &&
 														($settings?.promptAutocomplete ?? false)}
@@ -3102,7 +3103,7 @@
 												showSetDefault={!history?.currentId}
 												placement="auto"
 												align="end"
-												triggerClassName="items-center gap-1.5 rounded-lg ps-2 pe-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+												triggerClassName="items-center gap-1.5 rounded-full ps-2.5 pe-2 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-100/70 hover:text-base-800 dark:text-base-300 dark:hover:bg-base-800/60 dark:hover:text-base-100"
 											/>
 										</div>
 									{/if}
@@ -3118,7 +3119,7 @@
 											<Tooltip content={$i18n.t('Stop')}>
 												<button
 													aria-label={$i18n.t('Stop')}
-													class="bg-base-0 hover:bg-base-100 text-base-800 dark:bg-base-700 dark:text-base-0 dark:hover:bg-base-800 transition rounded-full p-[0.3125rem]"
+													class="bg-base-1000 text-base-0 hover:bg-base-800 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-200 transition rounded-full p-[0.4375rem] self-center"
 													on:click={(e) => {
 														stopResponse();
 														if (e.detail === 0) focus();
@@ -3148,7 +3149,7 @@
 														id={inputId === 'chat-input'
 															? 'voice-input-button'
 															: `${inputId}-voice-input-button`}
-														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full p-1.5 self-center me-0.5"
+														class=" text-base-600 dark:text-base-300 hover:bg-base-100 dark:hover:bg-base-800 hover:text-base-800 dark:hover:text-base-100 transition rounded-full p-2 self-center me-0.5"
 														type="button"
 														on:click={() => {
 															recording = true;
@@ -3168,7 +3169,7 @@
 													content={callActive ? $i18n.t('Call in progress') : $i18n.t('Voice mode')}
 												>
 													<button
-														class=" bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 transition rounded-full p-[0.3125rem] self-center"
+														class="omisora-voice-btn text-white transition rounded-full p-[0.4375rem] self-center"
 														class:call-active={callActive}
 														type="button"
 														on:mouseenter={preloadRealtime}
@@ -3246,7 +3247,7 @@
 														aria-label={$i18n.t('Send message')}
 														class="{!(prompt === '' && files.length === 0)
 															? 'bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 '
-															: 'text-base-0 bg-base-200 dark:text-base-900 dark:bg-base-700 disabled'} transition rounded-full p-[0.3125rem] self-center"
+															: 'text-base-0 bg-base-200 dark:text-base-900 dark:bg-base-700 disabled'} transition rounded-full p-[0.4375rem] self-center"
 														type="submit"
 														disabled={prompt === '' && files.length === 0}
 													>
@@ -3288,15 +3289,37 @@
 {/if}
 
 <style>
-	.call-active {
+	/* Composer pill: soft shadow, aurora-tinted focus ring (colour rationed). */
+	.omisora-composer {
+		transition:
+			border-color 160ms ease,
+			box-shadow 160ms ease;
+	}
+	.omisora-composer:focus-within {
+		border-color: color-mix(in oklab, var(--aurora-2) 45%, var(--color-base-200));
 		box-shadow:
-			0 0 8px 2px rgb(0 0 0 / 0.25),
-			0 0 20px 4px rgb(0 0 0 / 0.15);
+			0 4px 24px rgb(0 0 0 / 0.06),
+			0 0 0 3px color-mix(in oklab, var(--aurora-2) 16%, transparent);
+	}
+	:global(.dark) .omisora-composer:focus-within {
+		border-color: color-mix(in oklab, var(--aurora-3) 50%, var(--color-base-800));
+		box-shadow:
+			0 4px 24px rgb(0 0 0 / 0.35),
+			0 0 0 3px color-mix(in oklab, var(--aurora-3) 20%, transparent);
 	}
 
-	:global(.dark) .call-active {
+	/* Voice (waveform) button: the one saturated element in the composer. */
+	.omisora-voice-btn {
+		background: var(--aurora-gradient);
+		box-shadow: 0 4px 14px -4px color-mix(in oklab, var(--aurora-3) 60%, transparent);
+	}
+	.omisora-voice-btn:hover {
+		filter: brightness(1.08);
+	}
+
+	.call-active {
 		box-shadow:
-			0 0 8px 2px rgb(255 255 255 / 0.4),
-			0 0 20px 4px rgb(255 255 255 / 0.25);
+			0 0 0 3px color-mix(in oklab, var(--aurora-2) 45%, transparent),
+			0 0 18px 2px color-mix(in oklab, var(--aurora-3) 45%, transparent);
 	}
 </style>

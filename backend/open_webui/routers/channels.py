@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.responses import FileResponse, Response
 from open_webui.config import ENABLE_ADMIN_CHAT_ACCESS, ENABLE_ADMIN_EXPORT
 from open_webui.constants import ERROR_MESSAGES
-from open_webui.env import ENABLE_PROFILE_IMAGE_URL_FORWARDING, STATIC_DIR
+from open_webui.env import ENABLE_PROFILE_IMAGE_URL_FORWARDING, STATIC_DIR, WEBUI_NAME
 from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_db, get_async_session
 from open_webui.models.access_grants import AccessGrants, has_public_read_access_grant, has_public_write_access_grant
@@ -1174,7 +1174,7 @@ async def send_notification(request, channel, message, active_user_ids, db=None)
                 await notify(
                     u.id,
                     f'channel:{channel.id}:{message.id}',
-                    f'{channel.name} / Open WebUI',
+                    f'{channel.name} / {WEBUI_NAME}',
                     message.content,
                     '/channels/' + quote(channel.id, safe=''),
                 )

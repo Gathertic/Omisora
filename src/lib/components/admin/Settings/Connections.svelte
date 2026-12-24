@@ -500,7 +500,7 @@
 <ConfirmDialog
 	bind:show={showForceRemoveRuntime}
 	message={$i18n.t(
-		"Couldn't reach the computer to delete the runtime. Remove it from Open WebUI anyway?"
+		"Couldn't reach the computer to delete the runtime. Remove it from Omisora anyway?"
 	)}
 	confirmLabel={$i18n.t('Remove')}
 	on:confirm={() => selectedRuntime && removeRuntimeHandler(selectedRuntime, true)}

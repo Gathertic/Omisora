@@ -29,7 +29,7 @@
 	<div
 		class="mx-auto -mt-1 mb-3 w-full px-3.5 text-[0.90625rem] {($settings?.widescreenMode ?? null)
 			? 'max-w-full'
-			: 'max-w-[58rem]'}"
+			: 'max-w-[50rem]'}"
 	>
 		<div class="ps-1 @lg:ps-10">
 			<button

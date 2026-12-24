@@ -17,7 +17,8 @@
 		mobile,
 		showSidebar,
 		socket,
-		user
+		user,
+		WEBUI_NAME
 	} from '$lib/stores';
 	import { getChannelById, getChannelMessages, sendMessage } from '$lib/apis/channels';
 	import {
@@ -562,10 +563,10 @@
 				} else {
 					return e.name;
 				}
-			}, '')) + ' / Open WebUI'}
+			}, '')) + ` / ${$WEBUI_NAME}`}
 	/>
 {:else}
-	<PageTitle title={(channel?.name ?? 'Channel') + ' / Open WebUI'} />
+	<PageTitle title={`${channel?.name ?? 'Channel'} / ${$WEBUI_NAME}`} />
 {/if}
 
 {#if !channel || messages === null}
