@@ -562,6 +562,8 @@
 				'Provider',
 				'Authentication',
 				'OpenAI Realtime',
+				'Google Gemini Live',
+				'Gemini API Key',
 				'Voice Model',
 				'Input Transcription Model',
 				'Prompt Template',

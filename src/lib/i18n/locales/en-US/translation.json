@@ -4888,7 +4888,7 @@
 	"settings.personal.audio.speechToTextEngine.label": "Speech-to-Text Engine",
 	"settings.personal.audio.textToSpeechEngine.description": "Choose the engine used to read assistant responses aloud.",
 	"settings.personal.audio.textToSpeechEngine.label": "Text-to-Speech Engine",
-	"settings.personal.audio.title": "Audio",
+	"settings.personal.audio.title": "Voice",
 	"settings.personal.dataControls.archiveAll.label": "Archive All",
 	"settings.personal.dataControls.archiveAllChats.description": "Move every chat into the archive after confirmation.",
 	"settings.personal.dataControls.archiveAllChats.label": "Archive All Chats",
